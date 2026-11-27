@@ -214,6 +214,45 @@ client.auth.onAuthStateChange((event, session) => {
 });
 
 async function initialize() {
+    const tokenHash = query.get("token_hash");
+
+    if (tokenHash && linkType === "recovery") {
+        heading.textContent = "Reset your password";
+        message.textContent =
+            "Click below to continue resetting your password.";
+
+        const continueButton = document.createElement("button");
+        continueButton.textContent = "Continue password reset";
+        message.after(continueButton);
+
+        continueButton.onclick = async () => {
+            continueButton.disabled = true;
+            continueButton.textContent = "Verifying...";
+
+            try {
+                const { data, error } = await client.auth.verifyOtp({
+                    token_hash: tokenHash,
+                    type: "recovery"
+                });
+
+                if (error || !data.session) {
+                    throw error || new Error("Invalid session");
+                }
+
+                continueButton.remove();
+                clearUrl();
+                showRecovery();
+
+            } catch (error) {
+                continueButton.remove();
+                heading.textContent = "Link unsuccessful";
+                showError("Please request a new password recovery link.");
+                clearUrl();
+            }
+        };
+
+        return;
+    }
 
     if (
         hash.get("error") ||
