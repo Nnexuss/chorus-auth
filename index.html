@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer">
+<title>CHORUS | Account Verification</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f5efe5;
+    font-family: Arial, sans-serif;
+    color: #453a2d;
+    padding: 20px;
+}
+.card {
+    background: #fffaf2;
+    width: 100%;
+    max-width: 440px;
+    padding: 32px;
+    border-radius: 20px;
+    box-shadow: 0 8px 30px #00000015;
+    text-align: center;
+}
+.logo {
+    font-size: 55px;
+    color: #b58b42;
+}
+h1 {
+    color: #9b7434;
+    margin-bottom: 5px;
+}
+.subtitle {
+    color: #807364;
+    font-size: 14px;
+    margin-bottom: 28px;
+}
+input {
+    width: 100%;
+    padding: 14px;
+    margin: 8px 0;
+    border: 1px solid #d5c6ae;
+    border-radius: 8px;
+    font-size: 16px;
+}
+button {
+    width: 100%;
+    padding: 14px;
+    background: #b58b42;
+    color: white;
+    border: none;
+    border-radius: 25px;
+    font-size: 16px;
+    margin-top: 12px;
+    cursor: pointer;
+}
+button:disabled {
+    opacity: 0.6;
+}
+.message {
+    line-height: 1.6;
+}
+.error {
+    color: #b3261e;
+}
+.success {
+    color: #287a42;
+}
+.footer {
+    margin-top: 30px;
+    font-size: 12px;
+    color: #807364;
+}
+[hidden] {
+    display: none !important;
+}
+</style>
+</head>
+
+<body>
+
+<main class="card">
+
+<div class="logo">&#9835;</div>
+
+<h1>CHORUS</h1>
+
+<div class="subtitle">
+Catholic Choir Companion
+</div>
+
+<h2 id="heading">Account verification</h2>
+
+<p id="message" class="message" role="status">
+Verifying your request. Please wait...
+</p>
+
+<form id="resetForm" hidden>
+
+<input
+type="password"
+id="password"
+placeholder="New password"
+autocomplete="new-password"
+minlength="8"
+required
+>
+
+<input
+type="password"
+id="confirmPassword"
+placeholder="Confirm new password"
+autocomplete="new-password"
+minlength="8"
+required
+>
+
+<button id="resetButton" type="submit">
+Update password
+</button>
+
+</form>
+
+<div class="footer">
+CHORUS Catholic Choir Companion
+<br>
+Sing. Worship. Connect.
+</div>
+
+</main>
+
+<script>
+
+const supabaseUrl =
+"https://oedlykljasjzhvlggijh.supabase.co";
+
+const supabaseKey =
+"sb_publishable_9yt8WBZreheq-LaWT2u-Lw_WItYaBu5";
+
+const heading = document.getElementById("heading");
+const message = document.getElementById("message");
+const form = document.getElementById("resetForm");
+const button = document.getElementById("resetButton");
+
+const hash = new URLSearchParams(
+    window.location.hash.substring(1)
+);
+
+const query = new URLSearchParams(
+    window.location.search
+);
+
+const linkType = hash.get("type") || query.get("type");
+
+const client = supabase.createClient(
+    supabaseUrl,
+    supabaseKey,
+    {
+        auth: {
+            detectSessionInUrl: true,
+            persistSession: false,
+            autoRefreshToken: false,
+            flowType: "implicit"
+        }
+    }
+);
+
+let recoveryReady = false;
+
+function showError(text) {
+    message.textContent = text;
+    message.className = "message error";
+}
+
+function showRecovery() {
+    recoveryReady = true;
+    heading.textContent = "Reset your password";
+    message.textContent =
+        "Enter and confirm your new CHORUS password.";
+    message.className = "message";
+    form.hidden = false;
+}
+
+function showConfirmed() {
+    heading.textContent = "Email confirmed!";
+    message.textContent =
+        "Your email has been verified. You can now return to the CHORUS application and sign in.";
+    message.className = "message success";
+}
+
+function clearUrl() {
+    history.replaceState(
+        null,
+        "",
+        window.location.pathname
+    );
+}
+
+client.auth.onAuthStateChange((event, session) => {
+    if (event === "PASSWORD_RECOVERY" && session) {
+        showRecovery();
+        clearUrl();
+    }
+});
+
+async function initialize() {
+
+    if (
+        hash.get("error") ||
+        query.get("error") ||
+        hash.get("error_code") ||
+        query.get("error_code")
+    ) {
+        heading.textContent = "Link unsuccessful";
+        showError(
+            "This link is invalid or expired. Please request a new link."
+        );
+        clearUrl();
+        return;
+    }
+
+    const { data, error } =
+        await client.auth.getSession();
+
+    if (error) {
+        showError(
+            "Unable to verify this link. Please request a new one."
+        );
+        clearUrl();
+        return;
+    }
+
+    if (data.session) {
+
+        if (linkType === "recovery" || recoveryReady) {
+            showRecovery();
+        } else if (
+            linkType === "signup" ||
+            linkType === "email"
+        ) {
+            showConfirmed();
+        } else {
+            heading.textContent = "Account authenticated";
+            message.textContent =
+                "Return to the CHORUS application and sign in.";
+        }
+
+        clearUrl();
+
+    } else {
+        heading.textContent = "Welcome to CHORUS";
+        message.textContent =
+            "Please open the latest verification or password recovery link sent to your email.";
+    }
+}
+
+form.addEventListener("submit", async (event) => {
+
+    event.preventDefault();
+
+    if (!recoveryReady) {
+        showError("Please request a new recovery link.");
+        return;
+    }
+
+    const password =
+        document.getElementById("password").value;
+
+    const confirmation =
+        document.getElementById("confirmPassword").value;
+
+    if (password.length < 8) {
+        showError(
+            "Password must contain at least 8 characters."
+        );
+        return;
+    }
+
+    if (password !== confirmation) {
+        showError("The passwords do not match.");
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Updating password...";
+
+    try {
+
+        const { error } =
+            await client.auth.updateUser({ password });
+
+        if (error) {
+            showError(error.message);
+            return;
+        }
+
+        recoveryReady = false;
+        form.reset();
+        form.hidden = true;
+
+        heading.textContent = "Password updated!";
+
+        message.textContent =
+            "Your password has been successfully changed. Return to CHORUS and sign in using your new password.";
+
+        message.className = "message success";
+
+        await client.auth.signOut({ scope: "local" });
+
+    } catch {
+        showError(
+            "Unable to update your password. Please try again."
+        );
+    } finally {
+        button.disabled = false;
+        button.textContent = "Update password";
+    }
+});
+
+initialize();
+
+</script>
+
+</body>
+</html>
